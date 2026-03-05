@@ -14,7 +14,11 @@ import {
   Pause, 
   Loader2, 
   AlertCircle,
-  FileText
+  FileText,
+  Settings,
+  X,
+  Trash2,
+  Save
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GoogleGenAI } from "@google/genai";
@@ -345,9 +349,41 @@ export default function App() {
   const [isScrolling, setIsScrolling] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [userApiKey, setUserApiKey] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const [tempApiKey, setTempApiKey] = useState('');
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const scrollAccumulatorRef = useRef(0);
+
+  // --- LOAD API KEY FROM LOCAL STORAGE ---
+  useEffect(() => {
+    const savedKey = localStorage.getItem('gemini_api_key');
+    if (savedKey) {
+      setUserApiKey(savedKey);
+      setTempApiKey(savedKey);
+    }
+  }, []);
+
+  const handleSaveApiKey = () => {
+    if (!tempApiKey.trim()) {
+      alert("Silakan masukkan API Key yang valid.");
+      return;
+    }
+    localStorage.setItem('gemini_api_key', tempApiKey);
+    setUserApiKey(tempApiKey);
+    setShowSettings(false);
+    alert("API Key berhasil disimpan!");
+  };
+
+  const handleDeleteApiKey = () => {
+    if (window.confirm("Apakah Anda yakin ingin menghapus API Key?")) {
+      localStorage.removeItem('gemini_api_key');
+      setUserApiKey('');
+      setTempApiKey('');
+      alert("API Key telah dihapus.");
+    }
+  };
 
   // --- TELEPROMPTER LOGIC ---
   useEffect(() => {
@@ -368,10 +404,10 @@ export default function App() {
   }, [isScrolling, scrollSpeed]);
 
   const handleGenerate = async () => {
-    const finalKey = process.env.GEMINI_API_KEY;
+    const finalKey = userApiKey || process.env.GEMINI_API_KEY;
     
     if (!finalKey) {
-      setError("API Key tidak ditemukan. Pastikan Anda sudah menambahkan GEMINI_API_KEY di Vercel.");
+      setError("API Key tidak ditemukan. Silakan buka menu Pengaturan (ikon gerigi) untuk memasukkan API Key Google AI Anda secara manual.");
       return;
     }
 
@@ -774,6 +810,16 @@ export default function App() {
               Khutbah<span className="text-amber-400">Master</span>
             </h1>
           </div>
+          <button 
+            onClick={() => setShowSettings(true)}
+            className="p-2 text-stone-300 hover:text-white hover:bg-rose-900 rounded-lg transition relative"
+            title="Pengaturan API Key"
+          >
+            <Settings className="w-5 h-5" />
+            {!userApiKey && (
+              <span className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full animate-ping"></span>
+            )}
+          </button>
         </div>
       </header>
 
@@ -898,10 +944,9 @@ export default function App() {
 
                   <button
                     onClick={handleGenerate}
-                    disabled={step === 'loading'}
                     className="w-full py-4 font-bold rounded-xl shadow-lg bg-gradient-to-r from-rose-800 to-rose-950 text-white hover:from-rose-900 hover:to-rose-950 transition transform active:scale-[0.98] flex justify-center items-center gap-2 mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <Wand2 className="w-5 h-5 text-amber-400" /> {step === 'loading' ? 'Memproses...' : 'Buat Khutbah'}
+                    <Wand2 className="w-5 h-5 text-amber-400" /> Buat Khutbah
                   </button>
                 </div>
               </div>
@@ -1061,6 +1106,77 @@ export default function App() {
             <Loader2 className="w-16 h-16 animate-spin mb-6 text-amber-400" />
             <h3 className="font-serif font-bold text-2xl mb-2">Menyiapkan Dokumen PDF</h3>
             <p className="text-rose-200/80 text-sm px-8 text-center">Sedang merapikan tata letak, mohon jangan tutup halaman ini...</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL PENGATURAN API KEY */}
+      <AnimatePresence>
+        {showSettings && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden"
+            >
+              <div className="bg-rose-950 p-4 flex justify-between items-center">
+                <div className="flex items-center gap-2 text-white">
+                  <Settings className="w-5 h-5 text-amber-400" />
+                  <span className="font-bold">Pengaturan API Key</span>
+                </div>
+                <button 
+                  onClick={() => setShowSettings(false)}
+                  className="text-stone-400 hover:text-white transition"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+              
+              <div className="p-6 space-y-4">
+                <div className="bg-amber-50 border border-amber-100 p-3 rounded-xl text-xs text-amber-800 leading-relaxed">
+                  <p className="font-bold mb-1">💡 Cara Mendapatkan API Key:</p>
+                  <p>Kunjungi <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="underline font-bold">Google AI Studio</a> untuk mendapatkan API Key gratis. Simpan di sini untuk mulai membuat naskah.</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-stone-500 mb-2 uppercase tracking-wide">Google Gemini API Key</label>
+                  <div className="relative">
+                    <input
+                      type="password"
+                      value={tempApiKey}
+                      onChange={(e) => setTempApiKey(e.target.value)}
+                      placeholder="Masukkan API Key Google AI Anda di sini"
+                      className="w-full p-3 pr-10 border border-stone-300 rounded-lg focus:ring-2 focus:ring-rose-600 outline-none font-mono text-sm"
+                    />
+                  </div>
+                  <p className="text-[10px] text-stone-400 mt-2 italic">*API Key disimpan secara lokal di browser Anda (Local Storage) dan tidak dikirim ke server kami.</p>
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <button
+                    onClick={handleSaveApiKey}
+                    className="flex-1 bg-rose-900 hover:bg-rose-800 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition"
+                  >
+                    <Save className="w-4 h-4" /> Simpan
+                  </button>
+                  {userApiKey && (
+                    <button
+                      onClick={handleDeleteApiKey}
+                      className="bg-stone-100 hover:bg-red-50 text-stone-500 hover:text-red-600 p-3 rounded-xl transition"
+                      title="Hapus API Key"
+                    >
+                      <Trash2 className="w-5 h-5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
